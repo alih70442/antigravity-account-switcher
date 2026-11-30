@@ -18,6 +18,13 @@ function runSecretService(action, input) {
   });
 }
 
+function hasSessionToken(session) {
+  const token = session?.token;
+  return typeof token === 'string'
+    ? token.length > 0
+    : [token?.access_token, token?.refresh_token].some(value => typeof value === 'string' && value.length > 0);
+}
+
 function logCredentialError(action, err) {
   const missingDependency = isLinux && (err.code === 'ENOENT' || err.status === 2);
   const help = missingDependency
@@ -45,7 +52,7 @@ export function readActiveCredential() {
 
     if (!rawJson) return null;
     const parsed = JSON.parse(rawJson);
-    if (isLinux && (typeof parsed?.token !== 'string' || !parsed.token)) {
+    if (isLinux && !hasSessionToken(parsed)) {
       throw new Error('Invalid session');
     }
     logger.debug('cred-manager', `Active credential read: ${parsed?.id_token_email || 'unknown'}`);
@@ -67,7 +74,7 @@ export function writeActiveCredential(credentialObj, userName = 'antigravity') {
     const rawJson = typeof credentialObj === 'string' ? credentialObj : JSON.stringify(credentialObj);
     if (isLinux) {
       const session = JSON.parse(rawJson);
-      if (typeof session?.token !== 'string' || !session.token) throw new Error('Invalid session');
+      if (!hasSessionToken(session)) throw new Error('Invalid session');
       runSecretService('write', rawJson);
       return true;
     }

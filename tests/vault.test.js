@@ -140,7 +140,10 @@ else {
   assert.equal(new CdpBridge().getDevToolsPort(), 23456);
 
   const first = { token: 'first-token' };
-  const second = { token: 'second-token', id_token_email: 'two@example.test' };
+  const second = {
+    token: { access_token: 'second-access-token', refresh_token: 'second-refresh-token' },
+    id_token_email: 'two@example.test'
+  };
   fs.writeFileSync(keyring, JSON.stringify(first));
   const firstProfile = syncActiveSession().find(profile => profile.isActive);
   assert.equal(firstProfile.email, 'one@example.test');
@@ -162,5 +165,9 @@ else {
     [emailKey]: firstProfile.email, [oldEmailKey]: firstProfile.email, theme: 'dark'
   });
   assert.equal(listProfilesDirect().find(profile => profile.isActive).id, firstProfile.id);
+
+  switchProfile(secondProfile.id);
+  assert.deepEqual(JSON.parse(fs.readFileSync(keyring, 'utf8')), second);
+  assert.equal(listProfilesDirect().find(profile => profile.isActive).id, secondProfile.id);
 });
 

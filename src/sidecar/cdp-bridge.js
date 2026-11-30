@@ -3,6 +3,22 @@ import { EventEmitter } from 'events';
 import { DEVTOOLS_PORT_PATH } from './app-paths.js';
 import { logger } from './logger.js';
 
+export function getRendererOrigin(url) {
+  try {
+    const parsed = new URL(url);
+    if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        ['127.0.0.1', 'localhost', '[::1]'].includes(parsed.hostname) &&
+        !parsed.username && !parsed.password) {
+      return parsed.origin;
+    }
+  } catch {}
+  return null;
+}
+
+export function panelInitExpression(css, token, origin) {
+  return `if (window.location.origin === ${JSON.stringify(origin)}) window.__AGY_SWITCHER__?.init(${JSON.stringify(css)}, ${JSON.stringify(token)});`;
+}
+
 export class CdpBridge extends EventEmitter {
   constructor() {
     super();
@@ -40,12 +56,14 @@ export class CdpBridge extends EventEmitter {
 
     try {
       const res = await fetch(`http://127.0.0.1:${this.port}/json/list`, {
+        redirect: 'error',
         signal: AbortSignal.timeout(3000)
       });
       if (!res.ok) return null;
       const targets = await res.json();
-      // Target must be a page running on local host server or Antigravity shell
-      return targets.find(t => t.type === 'page' && (t.url?.includes('127.0.0.1') || t.title?.includes('Antigravity')));
+      return targets.find(t => t.type === 'page' && getRendererOrigin(t.url) &&
+        t.title?.includes('Antigravity') &&
+        t.webSocketDebuggerUrl?.startsWith(`ws://127.0.0.1:${this.port}/devtools/page/`));
     } catch {
       return null;
     }
@@ -106,6 +124,14 @@ export class CdpBridge extends EventEmitter {
           this.ws.onmessage = (event) => {
             try {
               const data = JSON.parse(event.data);
+
+              if (data.method === 'Page.frameNavigated' && !data.params?.frame?.parentId) {
+                if (getRendererOrigin(data.params?.frame?.url) !== getRendererOrigin(this.pageUrl)) {
+                  this.isConnected = false;
+                  this.ws.close();
+                  return;
+                }
+              }
               
               // Handle RPC response callbacks
               if (data.id && this.pendingCallbacks.has(data.id)) {

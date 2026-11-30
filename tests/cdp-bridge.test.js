@@ -1,7 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { CdpBridge } from '../src/sidecar/cdp-bridge.js';
+import { CdpBridge, getRendererOrigin, panelInitExpression } from '../src/sidecar/cdp-bridge.js';
+
+test('panel initialization supplies credentials only to the selected local renderer', () => {
+  const origin = getRendererOrigin('https://127.0.0.1:49152/workspace');
+  assert.equal(origin, 'https://127.0.0.1:49152');
+  assert.equal(getRendererOrigin('https://127.0.0.1.example.test/'), null);
+  assert.equal(getRendererOrigin('https://example.test/?next=127.0.0.1'), null);
+  const calls = [];
+  const window = {
+    location: { origin: 'https://example.test' },
+    __AGY_SWITCHER__: { init: (...args) => calls.push(args) }
+  };
+  const expression = panelInitExpression('css', 'test-token', origin);
+  vm.runInNewContext(expression, { window });
+  assert.equal(calls.length, 0);
+  window.location.origin = origin;
+  vm.runInNewContext(expression, { window });
+  assert.deepEqual(calls, [['css', 'test-token']]);
+});
 
 test('logout waits for the Antigravity response and uses the renderer session token', async () => {
   const cdp = new CdpBridge();

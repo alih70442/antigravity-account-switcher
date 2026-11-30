@@ -166,6 +166,8 @@ flowchart TD
 
 The sidecar exposes its local API on `127.0.0.1:51444`. The CDP bridge reads `DevToolsActivePort` from the Antigravity config directory and connects to the renderer's WebSocket debugger endpoint.
 
+API requests require a token generated at sidecar startup. The sidecar sends the token to the Antigravity panel and stores a user-private copy in the vault for the CLI. Browser requests must come from the connected Antigravity renderer.
+
 ## Security and data
 
 > [!WARNING]

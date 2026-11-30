@@ -1,9 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import http from 'http';
 import { fileURLToPath } from 'url';
-import { DEVTOOLS_PORT_PATH } from '../src/sidecar/app-paths.js';
+import { readApiToken } from '../src/sidecar/api-auth.js';
+import { CdpBridge, getRendererOrigin, panelInitExpression } from '../src/sidecar/cdp-bridge.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -59,24 +59,11 @@ export function copyDirRecursive(src, dest) {
  */
 export async function triggerLiveReload() {
   try {
-    if (!fs.existsSync(DEVTOOLS_PORT_PATH)) return false;
-
-    const [portStr] = fs.readFileSync(DEVTOOLS_PORT_PATH, 'utf8').trim().split('\n');
-    const port = parseInt(portStr, 10);
-    if (!port) return false;
-
-    const targets = await new Promise((resolve) => {
-      http.get(`http://127.0.0.1:${port}/json`, (res) => {
-        let d = '';
-        res.on('data', c => d += c);
-        res.on('end', () => {
-          try { resolve(JSON.parse(d)); } catch { resolve([]); }
-        });
-      }).on('error', () => resolve([]));
-    });
-
-    const page = targets.find(t => t.type === 'page' || (t.url && t.url.includes('workbench.html')));
-    if (!page || !page.webSocketDebuggerUrl) return false;
+    const token = readApiToken();
+    if (!token) return false;
+    const page = await new CdpBridge().findMainTarget();
+    const origin = getRendererOrigin(page?.url);
+    if (!origin) return false;
 
     const cssPath = path.join(TARGET_DIR, 'src', 'injector', 'modal.css');
     const jsPath = path.join(TARGET_DIR, 'src', 'injector', 'modal-ui.js');
@@ -118,7 +105,7 @@ export async function triggerLiveReload() {
 
     // Re-inject and initialize
     await send('Runtime.evaluate', { expression: js });
-    await send('Runtime.evaluate', { expression: `window.__AGY_SWITCHER__.init(${JSON.stringify(css)});` });
+    await send('Runtime.evaluate', { expression: panelInitExpression(css, token, origin) });
 
     ws.close();
     return true;

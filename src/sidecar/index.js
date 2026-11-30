@@ -24,7 +24,7 @@ let isSwitchingInProgress = false;
 /**
  * Centralized, risk-free account switch pipeline:
  * 1. Mutex guard to prevent overlapping switches
- * 2. switchProfile(targetId) to write Windows Credential Manager & update vault
+ * 2. switchProfile(targetId) to write the system credential store and update the vault
  * 3. Fast-path exit if target account is already active
  * 4. LanguageServerService/Restart RPC via CDP with awaitPromise=true & 2.5s AbortSignal timeout
  * 5. 300ms settling pause, then cdp.reloadWindow()
@@ -40,7 +40,7 @@ export async function executeAccountSwitch(targetId, cdp) {
   isSwitchingInProgress = true;
 
   try {
-    // Step 1: Write target credentials to Windows Credential Manager & update vault
+    // Step 1: Write target credentials to the system credential store and update the vault
     const switched = switchProfile(targetId);
 
     // Fast-path: Account is already active -> No restart or reload needed!

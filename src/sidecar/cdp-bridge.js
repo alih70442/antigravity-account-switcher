@@ -1,14 +1,7 @@
 import fs from 'fs';
-import path from 'path';
-import os from 'os';
 import { EventEmitter } from 'events';
+import { DEVTOOLS_PORT_PATH } from './app-paths.js';
 import { logger } from './logger.js';
-
-const DEVTOOLS_PORT_PATH = path.join(
-  process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'),
-  'Antigravity',
-  'DevToolsActivePort'
-);
 
 export class CdpBridge extends EventEmitter {
   constructor() {

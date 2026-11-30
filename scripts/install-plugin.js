@@ -3,6 +3,7 @@ import path from 'path';
 import os from 'os';
 import http from 'http';
 import { fileURLToPath } from 'url';
+import { DEVTOOLS_PORT_PATH } from '../src/sidecar/app-paths.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,10 +59,9 @@ export function copyDirRecursive(src, dest) {
  */
 export async function triggerLiveReload() {
   try {
-    const portFile = path.join(process.env.APPDATA || '', 'Antigravity', 'DevToolsActivePort');
-    if (!fs.existsSync(portFile)) return false;
+    if (!fs.existsSync(DEVTOOLS_PORT_PATH)) return false;
 
-    const [portStr] = fs.readFileSync(portFile, 'utf8').trim().split('\n');
+    const [portStr] = fs.readFileSync(DEVTOOLS_PORT_PATH, 'utf8').trim().split('\n');
     const port = parseInt(portStr, 10);
     if (!port) return false;
 

@@ -690,18 +690,20 @@
 
   async function onAddAccountClick() {
     const btn = document.getElementById('agy-add-account-btn');
-    if (btn) btn.innerHTML = `<span>Opening Login...</span>`;
+    if (!btn || btn.disabled) return;
+    btn.disabled = true;
+    btn.innerHTML = `<span>Opening Login...</span>`;
 
     try {
       const res = await fetch(`${API_BASE}/api/add-account`, { method: 'POST' });
       const data = await res.json();
-      if (data.ok) {
-        closePopover();
-      }
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Antigravity did not confirm sign-out.');
+      closePopover();
     } catch (err) {
       alert('Failed to initiate login: ' + err.message);
     } finally {
-      if (btn) btn.innerHTML = `<span>Add Account</span>`;
+      btn.disabled = false;
+      btn.innerHTML = `<span>Add Account</span>`;
     }
   }
 

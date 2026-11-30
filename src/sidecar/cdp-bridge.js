@@ -236,6 +236,31 @@ export class CdpBridge extends EventEmitter {
     return result?.result?.value;
   }
 
+  async requestLogout() {
+    const result = await this.evaluate(`(async () => {
+      const csrf = window.__APP_CONFIG__?.csrfToken || window.localStorage.getItem('agy_session_csrf_token');
+      if (!csrf) return { error: 'Antigravity session token is unavailable.' };
+
+      try {
+        const response = await fetch('/exa.language_server_pb.LanguageServerService/AuthLogout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-codeium-csrf-token': csrf },
+          body: '{}',
+          signal: AbortSignal.timeout(3500)
+        });
+        return { status: response.status, ok: response.ok };
+      } catch {
+        return { error: 'Could not reach the Antigravity sign-out service.' };
+      }
+    })()`, true, 5000);
+
+    if (!result?.ok) {
+      throw new Error(result?.error || (result?.status
+        ? `Antigravity rejected sign-out (HTTP ${result.status}).`
+        : 'Antigravity did not confirm sign-out.'));
+    }
+  }
+
   /**
    * Soft reloads the Antigravity renderer window.
    */

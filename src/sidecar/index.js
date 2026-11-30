@@ -222,25 +222,15 @@ async function main() {
         // 1. Snapshot current active session to ensure it is not lost
         snapshotCurrentSession();
 
-        // 2. Instruct renderer to log out and show login page
-        await cdp.evaluate(`(async () => {
-          try {
-            const csrf = window.__APP_CONFIG__?.csrfToken || '';
-            const port = window.location.port;
-            if (!port) return;
-            await fetch('https://127.0.0.1:' + port + '/exa.language_server_pb.LanguageServerService/AuthLogout', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-codeium-csrf-token': csrf },
-              body: JSON.stringify({})
-            });
-            window.location.reload();
-          } catch (e) {
-            console.error('Logout error:', e);
-          }
-        })()`, false, 4000);
+        try {
+          await cdp.requestLogout();
+        } catch (error) {
+          throw new Error(`${error.message} Your current session is saved. Use Settings → Account → Sign Out, then sign in with the new account.`);
+        }
 
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true, message: 'Logged out. Please log in with the new account.' }));
+        setTimeout(() => { void cdp.reloadWindow(); }, 300);
         return;
       }
 
